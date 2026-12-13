@@ -1,0 +1,18 @@
+name = "payflow"
+main = "apps/api/src/worker.ts"
+compatibility_date = "2025-03-01"
+
+[assets]
+directory = "./apps/web/dist"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+# After running `npx wrangler d1 create payflow`, replace database_id below:
+[[d1_databases]]
+binding = "DB"
+database_name = "payflow"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+[vars]
+# Update APP_URL after first deploy (e.g. https://payflow.<subdomain>.workers.dev)
+APP_URL = "http://localhost:3999"

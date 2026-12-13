@@ -1,0 +1,12 @@
+node_modules
+apps/web/dist
+.wrangler
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+!.env.example
+HANDOFF.md
+.DS_Store
+*.log
