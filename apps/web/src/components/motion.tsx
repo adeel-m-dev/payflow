@@ -9,11 +9,11 @@ import { animate, motion, useInView, useReducedMotion, type Variants } from 'fra
 
 export const EASE = [0.22, 1, 0.36, 1] as const; // smooth "expo out"
 
-const fadeUp = (reduce: boolean, y = 18, delay = 0): Variants => ({
-  hidden: reduce ? { opacity: 0 } : { opacity: 0, y, filter: 'blur(6px)' },
+const fadeUp = (reduce: boolean, y = 12, delay = 0): Variants => ({
+  hidden: reduce ? { opacity: 0 } : { opacity: 0, y },
   show: reduce
-    ? { opacity: 1, transition: { duration: 0.3, delay } }
-    : { opacity: 1, y: 0, filter: 'blur(0px)', transition: { duration: 0.7, ease: EASE, delay } },
+    ? { opacity: 1, transition: { duration: 0.2, delay } }
+    : { opacity: 1, y: 0, transition: { duration: 0.4, ease: EASE, delay } },
 });
 
 type DivProps = React.ComponentProps<typeof motion.div>;
@@ -69,16 +69,16 @@ export const WordReveal: React.FC<{
   text: string;
   className?: string;
   delay?: number;
-  /** words from this index onward get the muted style */
-  mutedFrom?: number;
-}> = ({ text, className, delay = 0, mutedFrom }) => {
+  /** words from this index onward get the accent style */
+  accentFrom?: number;
+}> = ({ text, className, delay = 0, accentFrom }) => {
   const reduce = !!useReducedMotion();
   const words = text.split(' ');
   const word: Variants = reduce
     ? { hidden: { opacity: 0 }, show: { opacity: 1 } }
     : {
-        hidden: { opacity: 0, y: '0.45em', filter: 'blur(8px)' },
-        show: { opacity: 1, y: 0, filter: 'blur(0px)', transition: { duration: 0.8, ease: EASE } },
+        hidden: { opacity: 0, y: '0.35em' },
+        show: { opacity: 1, y: 0, transition: { duration: 0.4, ease: EASE } },
       };
   return (
     <motion.h1
@@ -86,17 +86,15 @@ export const WordReveal: React.FC<{
       aria-label={text}
       initial="hidden"
       animate="show"
-      variants={{ hidden: {}, show: { transition: { staggerChildren: reduce ? 0 : 0.06, delayChildren: delay } } }}
+      variants={{ hidden: {}, show: { transition: { staggerChildren: reduce ? 0 : 0.05, delayChildren: delay } } }}
     >
       {words.map((w, i) => (
         <React.Fragment key={i}>
           <motion.span
             aria-hidden
             variants={word}
-            style={{
-              display: 'inline-block',
-              color: mutedFrom !== undefined && i >= mutedFrom ? 'var(--muted)' : undefined,
-            }}
+            className={accentFrom !== undefined && i >= accentFrom ? 'accent-word' : undefined}
+            style={{ display: 'inline-block' }}
           >
             {w}
           </motion.span>
@@ -112,9 +110,9 @@ export const PageFade: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const reduce = !!useReducedMotion();
   return (
     <motion.div
-      initial={reduce ? { opacity: 0 } : { opacity: 0, y: 10 }}
+      initial={reduce ? { opacity: 0 } : { opacity: 0, y: 6 }}
       animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }}
-      transition={{ duration: 0.45, ease: EASE }}
+      transition={{ duration: 0.3, ease: EASE }}
     >
       {children}
     </motion.div>
@@ -125,7 +123,7 @@ export const PageFade: React.FC<{ children: React.ReactNode }> = ({ children }) 
 export const CountUp: React.FC<{ value: number; format?: (n: number) => string; duration?: number }> = ({
   value,
   format = (n) => String(Math.round(n)),
-  duration = 1.1,
+  duration = 0.9,
 }) => {
   const ref = useRef<HTMLSpanElement>(null);
   const inView = useInView(ref, { once: true });
@@ -143,14 +141,6 @@ export const CountUp: React.FC<{ value: number; format?: (n: number) => string; 
   }, [inView, value, reduce, duration]);
 
   return <span ref={ref}>{format(shown)}</span>;
-};
-
-/** Sets --mx / --my CSS variables on hover so CSS can draw a cursor spotlight. */
-export const spotlight = (e: React.MouseEvent<HTMLElement>) => {
-  const el = e.currentTarget;
-  const r = el.getBoundingClientRect();
-  el.style.setProperty('--mx', `${e.clientX - r.left}px`);
-  el.style.setProperty('--my', `${e.clientY - r.top}px`);
 };
 
 /** Segmented control with a sliding background pill. */
@@ -186,7 +176,7 @@ export function Segmented<T extends string>({
               <motion.span
                 layoutId={`seg-${id}`}
                 className="toggle-pill"
-                transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 500, damping: 38 }}
+                transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 40 }}
               />
             )}
             <span className="toggle-label">{o.label}</span>

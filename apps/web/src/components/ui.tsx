@@ -1,21 +1,22 @@
 import React from 'react';
 import { Check } from 'lucide-react';
 
-export const Logo: React.FC<{ size?: number }> = ({ size = 26 }) => (
+/** PayFlow mark: two points joined by one continuous line, the "flow". */
+export const Logo: React.FC<{ size?: number; tone?: 'light' | 'dark' }> = ({ size = 26, tone = 'light' }) => (
   <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden>
-    <rect width="28" height="28" rx="8" fill="#0c0d10" />
+    <rect width="28" height="28" rx="7" fill={tone === 'dark' ? '#ffffff' : '#0b1437'} />
     <path
-      d="M9 20V9.5A1.5 1.5 0 0 1 10.5 8h4.75a4.25 4.25 0 0 1 0 8.5H12"
-      stroke="#fff"
+      d="M8 19.5c0-4 3-5.5 6-5.5s6-1.5 6-5.5"
+      stroke={tone === 'dark' ? '#0b1437' : '#ffffff'}
       strokeWidth="2.2"
       strokeLinecap="round"
-      strokeLinejoin="round"
     />
-    <circle cx="18.5" cy="19.5" r="2.5" fill="#34d399" />
+    <circle cx="8" cy="19.5" r="2.4" fill="#2b5bff" />
+    <circle cx="20" cy="8.5" r="2.4" fill={tone === 'dark' ? '#0b1437' : '#ffffff'} />
   </svg>
 );
 
-type BtnVariant = 'primary' | 'accent' | 'secondary' | 'ghost' | 'on-dark';
+type BtnVariant = 'primary' | 'dark' | 'secondary' | 'ghost' | 'on-dark' | 'danger';
 
 interface BtnProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: BtnVariant;
@@ -37,21 +38,24 @@ export const Btn: React.FC<BtnProps> = ({
   <button
     {...rest}
     disabled={disabled || loading}
+    aria-busy={loading || undefined}
     className={[
       'btn',
       `btn-${variant}`,
       size !== 'md' ? `btn-${size}` : '',
       block ? 'btn-block' : '',
       className,
-    ].join(' ')}
+    ]
+      .filter(Boolean)
+      .join(' ')}
   >
-    {loading && <span className="spinner" />}
+    {loading && <span className="spinner" aria-hidden />}
     {children}
   </button>
 );
 
 export const FeatCheck: React.FC = () => (
-  <span className="feat-check">
+  <span className="feat-check" aria-hidden>
     <Check size={11} strokeWidth={3} />
   </span>
 );

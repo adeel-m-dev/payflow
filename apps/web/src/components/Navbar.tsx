@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { LogOut, Menu, X } from 'lucide-react';
+import { ArrowRight, ChevronRight, LogOut, Menu, X } from 'lucide-react';
 import type { StripeConfig, User } from '../types';
 import { Btn, Logo } from './ui';
 import { EASE, scrollToId } from './motion';
@@ -13,10 +13,44 @@ interface NavbarProps {
 }
 
 const SECTIONS: [id: string, label: string][] = [
-  ['features', 'Features'],
-  ['how', 'How it works'],
+  ['product', 'Product'],
+  ['developers', 'Developers'],
   ['pricing', 'Pricing'],
+  ['faq', 'FAQ'],
 ];
+
+/** Which landing section currently sits in the middle of the viewport. */
+function useActiveSection(enabled: boolean) {
+  const [active, setActive] = useState<string | null>(null);
+  useEffect(() => {
+    if (!enabled) {
+      setActive(null);
+      return;
+    }
+    const els = SECTIONS.map(([id]) => document.getElementById(id)).filter(Boolean) as HTMLElement[];
+    if (!els.length) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        const hit = entries.find((e) => e.isIntersecting);
+        if (hit) setActive(hit.target.id);
+      },
+      { rootMargin: '-45% 0px -50% 0px' }
+    );
+    els.forEach((el) => io.observe(el));
+    // Above the first section nothing is active (the observer won't report that on its own).
+    const first = els[0];
+    const onScroll = () => {
+      if (window.scrollY + window.innerHeight * 0.45 < first.offsetTop) setActive(null);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      io.disconnect();
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, [enabled]);
+  return active;
+}
 
 export const Navbar: React.FC<NavbarProps> = ({ user, stripeConfig, onLogout }) => {
   const navigate = useNavigate();
@@ -24,6 +58,8 @@ export const Navbar: React.FC<NavbarProps> = ({ user, stripeConfig, onLogout }) 
   const reduce = !!useReducedMotion();
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const onLanding = location.pathname === '/';
+  const activeSection = useActiveSection(onLanding);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -32,14 +68,13 @@ export const Navbar: React.FC<NavbarProps> = ({ user, stripeConfig, onLogout }) 
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  // close the mobile menu whenever the route changes
   useEffect(() => {
     setMenuOpen(false);
   }, [location.pathname]);
 
   const goSection = (id: string) => {
     setMenuOpen(false);
-    if (location.pathname === '/') scrollToId(id);
+    if (onLanding) scrollToId(id);
     else {
       navigate('/');
       setTimeout(() => scrollToId(id), 80);
@@ -56,27 +91,34 @@ export const Navbar: React.FC<NavbarProps> = ({ user, stripeConfig, onLogout }) 
     .join('')
     .toUpperCase();
 
+  // Off the landing page the bar always has its background, so it separates from page content.
+  const solid = scrolled || menuOpen || !onLanding;
+
   return (
-    <motion.header
-      className={`nav ${scrolled || menuOpen ? 'is-scrolled' : ''}`}
-      initial={reduce ? { opacity: 0 } : { opacity: 0, y: -12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, ease: EASE }}
-    >
+    <header className={`nav ${solid ? 'is-scrolled' : ''}`}>
       <div className="container nav-inner">
         <div className="nav-left">
-          <Link to="/" className="brand brand-hover">
+          <Link to="/" className="brand" aria-label="PayFlow home">
             <Logo />
             PayFlow
           </Link>
-          <nav className="nav-links">
+          <nav className="nav-links" aria-label="Main">
             {SECTIONS.map(([id, label]) => (
-              <button key={id} className="nav-link" onClick={() => goSection(id)}>
+              <button
+                key={id}
+                className={`nav-link ${activeSection === id ? 'active' : ''}`}
+                aria-current={activeSection === id ? 'true' : undefined}
+                onClick={() => goSection(id)}
+              >
                 {label}
               </button>
             ))}
             {user && (
-              <Link to="/dashboard" className={`nav-link ${location.pathname === '/dashboard' ? 'active' : ''}`}>
+              <Link
+                to="/dashboard"
+                className={`nav-link ${location.pathname === '/dashboard' ? 'active' : ''}`}
+                aria-current={location.pathname === '/dashboard' ? 'page' : undefined}
+              >
                 Dashboard
               </Link>
             )}
@@ -84,18 +126,21 @@ export const Navbar: React.FC<NavbarProps> = ({ user, stripeConfig, onLogout }) 
         </div>
 
         <div className="nav-right">
-          <span className="pill hide-sm" title={live ? 'Using your Stripe test keys' : 'No Stripe keys — simulated payments'}>
-            <span className={`dot ${live ? 'dot-pulse' : ''}`} style={live ? undefined : { background: '#f59e0b' }} />
-            {live ? 'Stripe test mode' : 'Sandbox'}
+          <span
+            className="pill nav-status hide-sm"
+            title={live ? 'Payments use your Stripe test keys' : 'No Stripe keys found, payments are simulated'}
+          >
+            <span className={`dot ${live ? 'dot-ok' : 'dot-warn'}`} />
+            {live ? 'Test mode' : 'Sandbox'}
           </span>
 
           {user ? (
             <>
-              <Link to="/dashboard" className="avatar" title={user.name}>
+              <Link to="/dashboard" className="avatar" title={user.name} aria-label="Open dashboard">
                 {initials}
               </Link>
-              <Btn variant="ghost" size="sm" onClick={onLogout} aria-label="Log out" title="Log out">
-                <LogOut size={15} />
+              <Btn variant="ghost" size="sm" onClick={onLogout} aria-label="Log out" title="Log out" className="btn-icon">
+                <LogOut size={16} />
               </Btn>
             </>
           ) : (
@@ -104,7 +149,7 @@ export const Navbar: React.FC<NavbarProps> = ({ user, stripeConfig, onLogout }) 
                 Log in
               </Btn>
               <Btn variant="primary" size="sm" onClick={() => navigate('/auth?tab=signup')}>
-                Get started
+                Get started <ArrowRight size={14} className="arrow" />
               </Btn>
             </>
           )}
@@ -115,20 +160,10 @@ export const Navbar: React.FC<NavbarProps> = ({ user, stripeConfig, onLogout }) 
             className="nav-burger"
             aria-label={menuOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={menuOpen}
+            aria-controls="mobile-menu"
             onClick={() => setMenuOpen((o) => !o)}
           >
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.span
-                key={menuOpen ? 'x' : 'menu'}
-                style={{ display: 'inline-flex' }}
-                initial={{ opacity: 0, rotate: reduce ? 0 : -90 }}
-                animate={{ opacity: 1, rotate: 0 }}
-                exit={{ opacity: 0, rotate: reduce ? 0 : 90 }}
-                transition={{ duration: 0.18 }}
-              >
-                {menuOpen ? <X size={18} /> : <Menu size={18} />}
-              </motion.span>
-            </AnimatePresence>
+            {menuOpen ? <X size={18} /> : <Menu size={18} />}
           </Btn>
         </div>
       </div>
@@ -136,49 +171,37 @@ export const Navbar: React.FC<NavbarProps> = ({ user, stripeConfig, onLogout }) 
       <AnimatePresence>
         {menuOpen && (
           <motion.nav
+            id="mobile-menu"
             className="mobile-menu"
+            aria-label="Mobile"
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: reduce ? 0 : 0.3, ease: EASE }}
+            transition={{ duration: reduce ? 0 : 0.25, ease: EASE }}
           >
-            <motion.div
-              className="container mobile-menu-inner"
-              initial="hidden"
-              animate="show"
-              variants={{ hidden: {}, show: { transition: { staggerChildren: 0.04, delayChildren: 0.05 } } }}
-            >
+            <div className="container mobile-menu-inner">
               {SECTIONS.map(([id, label]) => (
-                <motion.button
+                <button
                   key={id}
-                  className="mobile-link"
+                  className={`mobile-link ${activeSection === id ? 'active' : ''}`}
                   onClick={() => goSection(id)}
-                  variants={{ hidden: { opacity: 0, x: reduce ? 0 : -8 }, show: { opacity: 1, x: 0 } }}
                 >
-                  {label}
-                </motion.button>
+                  {label} <ChevronRight size={16} className="subtle" />
+                </button>
               ))}
               {user ? (
-                <motion.button
-                  className="mobile-link"
-                  onClick={() => navigate('/dashboard')}
-                  variants={{ hidden: { opacity: 0, x: reduce ? 0 : -8 }, show: { opacity: 1, x: 0 } }}
-                >
-                  Dashboard
-                </motion.button>
+                <button className="mobile-link" onClick={() => navigate('/dashboard')}>
+                  Dashboard <ChevronRight size={16} className="subtle" />
+                </button>
               ) : (
-                <motion.button
-                  className="mobile-link"
-                  onClick={() => navigate('/auth?tab=login')}
-                  variants={{ hidden: { opacity: 0, x: reduce ? 0 : -8 }, show: { opacity: 1, x: 0 } }}
-                >
-                  Log in
-                </motion.button>
+                <button className="mobile-link" onClick={() => navigate('/auth?tab=login')}>
+                  Log in <ChevronRight size={16} className="subtle" />
+                </button>
               )}
-            </motion.div>
+            </div>
           </motion.nav>
         )}
       </AnimatePresence>
-    </motion.header>
+    </header>
   );
 };

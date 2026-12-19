@@ -4,19 +4,23 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowRight,
   Check,
-  CircleCheck,
   CreditCard,
-  Fingerprint,
+  Database,
+  ExternalLink,
+  KeyRound,
+  Layers,
   Lock,
-  Receipt,
-  RefreshCw,
+  Plus,
+  Repeat,
   ShieldCheck,
+  UserPlus,
   Webhook,
   Zap,
 } from 'lucide-react';
 import type { PlanDefinition, User } from '../types';
-import { Btn, FeatCheck, Logo } from '../components/ui';
-import { EASE, Reveal, Segmented, Stagger, StaggerItem, WordReveal, scrollToId, spotlight } from '../components/motion';
+import { Btn, FeatCheck, Logo, money } from '../components/ui';
+import { FlowDiagram } from '../components/FlowDiagram';
+import { EASE, Reveal, Segmented, Stagger, StaggerItem, WordReveal, scrollToId } from '../components/motion';
 
 interface LandingPageProps {
   plans: PlanDefinition[];
@@ -24,134 +28,222 @@ interface LandingPageProps {
 }
 
 /* ---------------------------------------------------------------------------
-   Hero product mock: checkout window, then the webhook log, then the toast.
+   Product snippets: small, real-looking pieces of the PayFlow UI.
    --------------------------------------------------------------------------- */
-const HeroMock: React.FC<{ plan?: PlanDefinition }> = ({ plan }) => {
+
+const SnipAccounts: React.FC = () => (
+  <div className="snip" aria-hidden>
+    <div className="snip-head">
+      <b>New signup</b>
+      <span className="badge badge-success">
+        <span className="dot" /> Customer linked
+      </span>
+    </div>
+    <div className="snip-body">
+      <div className="snip-person">
+        <span className="snip-avatar">AM</span>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontWeight: 600, fontSize: 14 }}>Alex Morgan</div>
+          <div className="muted" style={{ fontSize: 13 }}>
+            alex@company.com
+          </div>
+        </div>
+      </div>
+      <div className="snip-link">creates</div>
+      <div className="snip-row">
+        <span className="snip-key">Stripe customer</span>
+        <code>cus_Q8x2Lm4Tz</code>
+      </div>
+      <div className="snip-row">
+        <span className="snip-key">Password</span>
+        <code>pbkdf2 · 100k rounds</code>
+      </div>
+      <div className="snip-row">
+        <span className="snip-key">Session</span>
+        <code>HttpOnly · SameSite</code>
+      </div>
+    </div>
+  </div>
+);
+
+const SnipCheckout: React.FC<{ amount: string }> = ({ amount }) => (
+  <div className="snip" aria-hidden>
+    <div className="snip-head">
+      <b>Checkout</b>
+      <span className="mono">{amount} / month</span>
+    </div>
+    <div className="snip-body">
+      <div className="snip-tabs">
+        <span className="on">
+          <Lock size={12} /> Embedded form
+        </span>
+        <span>
+          <ExternalLink size={12} /> Hosted page
+        </span>
+      </div>
+      <div className="snip-label">Card information</div>
+      <div className="snip-field">
+        4242 4242 4242 4242 <CreditCard size={14} className="subtle" />
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 8 }}>
+        <div className="snip-field">12 / 28</div>
+        <div className="snip-field">424</div>
+      </div>
+      <div className="snip-btn">
+        <Lock size={13} /> Pay {amount}
+      </div>
+    </div>
+  </div>
+);
+
+const SnipWebhooks: React.FC = () => (
+  <div className="snip" aria-hidden>
+    <div className="snip-head">
+      <b>Webhook events</b>
+      <span className="mono">POST /api/webhooks/stripe</span>
+    </div>
+    <div className="snip-body">
+      {[
+        ['checkout.session.completed', '14:02:11'],
+        ['payment_intent.succeeded', '14:02:11'],
+        ['invoice.paid', '14:02:12'],
+        ['customer.subscription.updated', '14:02:12'],
+      ].map(([evt, t]) => (
+        <div className="snip-evt" key={evt}>
+          <span className="badge badge-success badge-mono">200</span>
+          <span>{evt}</span>
+          <time>{t}</time>
+        </div>
+      ))}
+      <div className="snip-evt">
+        <span className="badge badge-mono">skip</span>
+        <span className="muted">invoice.paid · duplicate ignored</span>
+        <time>14:02:40</time>
+      </div>
+    </div>
+  </div>
+);
+
+const SnipBilling: React.FC<{ plan: string; amount: string }> = ({ plan, amount }) => (
+  <div className="snip" aria-hidden>
+    <div className="snip-head">
+      <b>Billing</b>
+      <span>Self-serve</span>
+    </div>
+    <div className="snip-body">
+      <div className="snip-plan">
+        <div>
+          <div className="muted" style={{ fontSize: 12.5 }}>
+            Current plan
+          </div>
+          <div className="snip-plan-name">{plan}</div>
+        </div>
+        <span className="badge badge-success">
+          <span className="dot" /> Active
+        </span>
+      </div>
+      <div className="snip-row">
+        <span>
+          {amount} <span className="subtle">· Subscription</span>
+        </span>
+        <span className="badge badge-success">Paid</span>
+      </div>
+      <div className="snip-row">
+        <span>
+          {amount} <span className="subtle">· Subscription</span>
+        </span>
+        <span className="badge badge-success">Paid</span>
+      </div>
+      <div className="snip-row">
+        <span className="snip-key">Update card, switch plan, cancel</span>
+        <span className="link-btn" style={{ fontSize: 13 }}>
+          Billing portal →
+        </span>
+      </div>
+    </div>
+  </div>
+);
+
+/* ---------------------------------------------------------------------------
+   FAQ
+   --------------------------------------------------------------------------- */
+const FAQS: [string, string][] = [
+  [
+    'Is any real money charged?',
+    'No. PayFlow runs on Stripe test mode. Use the test card 4242 4242 4242 4242 with any future date and any CVC, and every payment shows up in your Stripe test dashboard without charging anyone.',
+  ],
+  [
+    'Does card data ever reach my server?',
+    'Never. Card details are entered in Stripe’s Payment Element or on Stripe’s hosted checkout page. Your server only receives IDs such as a customer or payment intent, which keeps you out of PCI scope.',
+  ],
+  [
+    'Which payment types are supported?',
+    'Monthly and yearly subscriptions plus one-time payments, through either the embedded Payment Element or Stripe Hosted Checkout. Both flows share the same backend.',
+  ],
+  [
+    'How do upgrades and cancellations work?',
+    'Customers manage their plan in the Stripe Billing Portal. Stripe sends a webhook for every change and PayFlow updates the account automatically.',
+  ],
+  [
+    'What happens if Stripe sends the same webhook twice?',
+    'Every event is verified with its stripe-signature header and its ID is stored. A repeated event is acknowledged and skipped, so a plan is never updated twice.',
+  ],
+  [
+    'Where can I deploy it?',
+    'Locally or on any server with Bun and SQLite, or on Cloudflare Workers with a D1 database. The same API code runs on both.',
+  ],
+];
+
+const FaqItem: React.FC<{ q: string; a: string; open: boolean; onToggle: () => void; id: string }> = ({
+  q,
+  a,
+  open,
+  onToggle,
+  id,
+}) => {
   const reduce = !!useReducedMotion();
-  const price = plan ? (plan.monthlyCents / 100).toFixed(2) : '29.00';
-  const pop = (delay: number, from: { x?: number; y?: number } = { y: 16 }) =>
-    reduce
-      ? { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.3, delay } }
-      : {
-          initial: { opacity: 0, scale: 0.96, ...from },
-          animate: { opacity: 1, scale: 1, x: 0, y: 0 },
-          transition: { duration: 0.7, ease: EASE, delay },
-        };
-
   return (
-    <div className="mock" aria-hidden>
-      <motion.div
-        className="mock-window"
-        initial={reduce ? { opacity: 0 } : { opacity: 0, y: 40, rotateX: 8 }}
-        animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, rotateX: 0 }}
-        transition={{ duration: 1, ease: EASE, delay: 0.35 }}
-        style={{ transformPerspective: 1200 }}
-      >
-        <div className="mock-bar">
-          <i />
-          <i />
-          <i />
-          <span className="url">checkout.payflow.dev/pay</span>
-        </div>
-        <div className="mock-body">
-          <div className="mock-summary">
-            <div className="eyebrow" style={{ color: 'var(--muted)', fontSize: 10.5 }}>
-              Subscribe to
-            </div>
-            <div style={{ fontWeight: 600, fontSize: 16, marginTop: 6, letterSpacing: '-0.02em' }}>
-              {plan?.name || 'Pro SaaS'}
-            </div>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, margin: '14px 0 18px' }}>
-              <span style={{ fontSize: 30, fontWeight: 600, letterSpacing: '-0.04em' }}>${price}</span>
-              <span style={{ fontSize: 12, color: 'var(--muted)' }}>/ month</span>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div className="mock-row">
-                <span>Subtotal</span>
-                <span>${price}</span>
-              </div>
-              <div className="mock-row">
-                <span>Tax</span>
-                <span>$0.00</span>
-              </div>
-              <hr />
-              <div className="mock-row" style={{ color: 'var(--ink)', fontWeight: 500 }}>
-                <span>Due today</span>
-                <span>${price}</span>
-              </div>
-            </div>
-          </div>
-          <div className="mock-pay">
-            <div className="mock-label">Email</div>
-            <div className="mock-field" style={{ fontFamily: 'var(--font)' }}>
-              alex@acme.co
-            </div>
-            <div className="mock-label">Card information</div>
-            <div className="mock-field">
-              4242 4242 4242 4242
-              <CreditCard size={14} color="#9a9ea8" />
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-              <div className="mock-field">12 / 28</div>
-              <div className="mock-field">424</div>
-            </div>
-            <div className="mock-btn">
-              <span className="mock-btn-shine" />
-              <Lock size={12} style={{ marginRight: 6 }} /> Subscribe
-            </div>
-            <div style={{ fontSize: 10.5, color: 'var(--subtle)', textAlign: 'center' }}>Powered by Stripe</div>
-          </div>
-        </div>
-      </motion.div>
-
-      <motion.div className="mock-log" {...pop(1.0, { x: 24 })}>
-        <div className="mock-log-head">
-          <span>webhooks</span>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <span className="dot dot-pulse" /> live
-          </span>
-        </div>
-        {[
-          ['customer.created', '0.2s'],
-          ['checkout.session.completed', '1.4s'],
-          ['invoice.paid', '1.6s'],
-        ].map(([evt, t], i) => (
+    <div className={`faq-item ${open ? 'open' : ''}`}>
+      <h3 style={{ margin: 0 }}>
+        <button className="faq-q" aria-expanded={open} aria-controls={`${id}-a`} id={`${id}-q`} onClick={onToggle}>
+          {q}
+          <Plus size={18} />
+        </button>
+      </h3>
+      <AnimatePresence initial={false}>
+        {open && (
           <motion.div
-            className="mock-log-row"
-            key={evt}
-            initial={{ opacity: 0, x: reduce ? 0 : -8 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.4, ease: EASE, delay: 1.35 + i * 0.35 }}
+            id={`${id}-a`}
+            role="region"
+            aria-labelledby={`${id}-q`}
+            className="faq-a"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: reduce ? 0 : 0.25, ease: EASE }}
           >
-            <span className="ok">200</span>
-            <span style={{ flex: 1, color: '#e7e9ee' }}>{evt}</span>
-            <span style={{ color: '#5c606b' }}>{t}</span>
+            <p>{a}</p>
           </motion.div>
-        ))}
-      </motion.div>
-
-      <motion.div className="mock-toast-pos" {...pop(2.5, { y: 20 })}>
-        <div className="mock-toast">
-          <span className="ico">
-            <CircleCheck size={16} />
-          </span>
-          <div>
-            <div style={{ fontWeight: 500 }}>Payment succeeded</div>
-            <div style={{ fontSize: 12, color: 'var(--muted)' }}>Plan upgraded to Pro</div>
-          </div>
-        </div>
-      </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };
 
-/* A feature card: grid placement on the outer element, hover lift + spotlight on the inner. */
-const Feature: React.FC<{ span: string; children: React.ReactNode }> = ({ span, children }) => (
-  <StaggerItem className={span}>
-    <div className="card card-hover spot feature" onMouseMove={spotlight}>
-      {children}
-    </div>
-  </StaggerItem>
+/* Decorative flow line used in the closing CTA. */
+const FlowLine: React.FC<{ className?: string }> = ({ className }) => (
+  <svg className={className} viewBox="0 0 420 160" fill="none" aria-hidden>
+    <path d="M10 140 C 120 140, 120 60, 210 60 S 300 20, 410 20" stroke="#2b5bff" strokeWidth="2" strokeDasharray="4 6" />
+    {[
+      [10, 140],
+      [130, 96],
+      [210, 60],
+      [300, 34],
+      [410, 20],
+    ].map(([x, y], i) => (
+      <circle key={i} cx={x} cy={y} r={i === 4 ? 6 : 4} fill={i === 4 ? '#2b5bff' : '#0b1437'} stroke="#2b5bff" strokeWidth="2" />
+    ))}
+  </svg>
 );
 
 export const LandingPage: React.FC<LandingPageProps> = ({ plans, user }) => {
@@ -159,6 +251,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ plans, user }) => {
   const location = useLocation();
   const reduce = !!useReducedMotion();
   const [interval, setInterval] = useState<'month' | 'year'>('month');
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   useEffect(() => {
     if (location.hash) {
@@ -169,7 +262,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ plans, user }) => {
 
   const subscriptionPlans = plans.filter((p) => p.type === 'subscription');
   const oneTimePlan = plans.find((p) => p.type === 'one_time');
-  const featured = plans.find((p) => p.popular);
+  const featured = plans.find((p) => p.popular) || subscriptionPlans[0];
+  const featuredAmount = featured ? money(featured.monthlyCents) : '$29.00';
+  const featuredName = featured?.name || 'Pro';
+
+  const startPath = user ? '/dashboard' : '/auth?tab=signup';
 
   const handleSelectPlan = (plan: PlanDefinition) => {
     const target = `/checkout?plan=${plan.id}&interval=${interval}`;
@@ -177,217 +274,296 @@ export const LandingPage: React.FC<LandingPageProps> = ({ plans, user }) => {
     else navigate(target);
   };
 
+  const rows = [
+    {
+      icon: UserPlus,
+      tone: 'blue',
+      label: 'Accounts',
+      title: 'Every signup becomes a Stripe customer.',
+      body: 'Secure accounts out of the box. The moment someone signs up, a matching Stripe customer is created and linked, so billing is ready before the first payment.',
+      points: ['PBKDF2 password hashing', 'HttpOnly, SameSite session cookies', 'Stripe customer created on signup'],
+      snip: <SnipAccounts />,
+    },
+    {
+      icon: CreditCard,
+      tone: 'violet',
+      label: 'Checkout',
+      title: 'Two checkout flows, one backend.',
+      body: 'Keep customers on your site with the embedded Payment Element, or send them to Stripe’s hosted page with Apple Pay and Google Pay. Switch per plan, not per codebase.',
+      points: ['Embedded Payment Element', 'Stripe Hosted Checkout', 'Subscriptions and one-time payments'],
+      snip: <SnipCheckout amount={featuredAmount} />,
+    },
+    {
+      icon: Webhook,
+      tone: 'sky',
+      label: 'Webhooks',
+      title: 'Webhooks you can actually trust.',
+      body: 'Every event is checked against its signature, stored by ID and applied once. Retries from Stripe never double-update a plan.',
+      points: ['Signature verification on every event', 'Idempotent: duplicates are skipped', 'Every event logged in the dashboard'],
+      snip: <SnipWebhooks />,
+    },
+    {
+      icon: Repeat,
+      tone: 'rose',
+      label: 'Billing',
+      title: 'Self-serve billing for your customers.',
+      body: 'Customers see their plan and payment history, and manage cards, upgrades and cancellations in the Stripe Billing Portal. No support tickets.',
+      points: ['Plan and payment history', 'Stripe Billing Portal built in', 'Monthly and yearly intervals'],
+      snip: <SnipBilling plan={featuredName} amount={featuredAmount} />,
+    },
+  ];
+
   return (
-    <>
+    <main>
       {/* ---------- Hero ---------- */}
       <section className="hero">
-        <div className="hero-glow hero-glow-a" aria-hidden />
-        <div className="hero-glow hero-glow-b" aria-hidden />
+        <div className="hero-bg" aria-hidden />
         <div className="container hero-grid">
           <div className="hero-copy">
-            <Stagger onMount gap={0.1} style={{ display: 'contents' }}>
-              <StaggerItem style={{ alignSelf: 'flex-start' }}>
-                <span className="pill pill-glow">
-                  <span className="badge badge-success" style={{ height: 18, fontSize: 11, padding: '0 6px' }}>
-                    New
-                  </span>
-                  Hosted Checkout + Elements, one codebase
+            <Stagger onMount gap={0.08}>
+              <StaggerItem>
+                <span className="hero-chip">
+                  <span className="badge badge-accent">New</span>
+                  <span>Embedded + hosted Stripe checkout</span>
                 </span>
               </StaggerItem>
             </Stagger>
 
-            <WordReveal
-              className="h-display"
-              text="Signups and Stripe billing, wired up in a day."
-              mutedFrom={4}
-              delay={0.15}
-            />
+            <WordReveal className="h-display" text="From signup to paid, in one clean flow." accentFrom={5} delay={0.1} />
 
-            <Stagger onMount gap={0.1} delay={0.65} style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+            <Stagger onMount gap={0.08} delay={0.4} style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
               <StaggerItem>
                 <p className="lead" style={{ maxWidth: 520 }}>
-                  A production-ready starter: secure auth, automatic Stripe customers, subscriptions and one-time
-                  payments, a billing portal, and webhooks you can trust.
+                  PayFlow connects secure accounts, Stripe checkout, subscriptions and verified webhooks into one
+                  system you can run today and deploy tomorrow.
                 </p>
               </StaggerItem>
               <StaggerItem className="hero-cta">
-                <Btn
-                  size="lg"
-                  variant="primary"
-                  className="btn-shine"
-                  onClick={() => navigate(user ? '/dashboard' : '/auth?tab=signup')}
-                >
-                  {user ? 'Open dashboard' : 'Try the live demo'}
-                  <ArrowRight size={16} className="arrow-nudge" />
+                <Btn size="lg" variant="primary" onClick={() => navigate(startPath)}>
+                  {user ? 'Open dashboard' : 'Create free account'}
+                  <ArrowRight size={16} className="arrow" />
                 </Btn>
-                <Btn size="lg" variant="secondary" onClick={() => scrollToId('pricing')}>
-                  View pricing
+                <Btn size="lg" variant="secondary" onClick={() => scrollToId('how')}>
+                  See how it works
                 </Btn>
               </StaggerItem>
               <StaggerItem className="hero-meta">
                 <span>
-                  <Check size={14} color="var(--accent)" /> Test card 4242 ready
+                  <Check size={15} /> Stripe test mode, no real charges
                 </span>
                 <span>
-                  <Check size={14} color="var(--accent)" /> No Stripe keys needed
-                </span>
-                <span>
-                  <Check size={14} color="var(--accent)" /> Verified webhooks
+                  <Check size={15} /> Card data never hits your server
                 </span>
               </StaggerItem>
             </Stagger>
           </div>
-          <HeroMock plan={featured} />
+
+          <motion.div
+            className="hero-visual"
+            initial={{ opacity: 0, y: reduce ? 0 : 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, ease: EASE, delay: 0.3 }}
+          >
+            <FlowDiagram amount={featuredAmount} plan={featuredName} planId={featured?.id || 'pro'} />
+          </motion.div>
         </div>
       </section>
 
-      {/* ---------- Stack strip ---------- */}
-      <div className="strip">
-        <Stagger className="container strip-inner" gap={0.06}>
-          <StaggerItem y={8} className="strip-label">
-            Every Stripe surface, already integrated
-          </StaggerItem>
-          <div className="strip-items">
-            {[
-              [CreditCard, 'Checkout'],
-              [Lock, 'Payment Element'],
-              [Receipt, 'Billing Portal'],
-              [RefreshCw, 'Subscriptions'],
-              [Webhook, 'Webhooks'],
-            ].map(([Icon, label]) => {
-              const I = Icon as typeof CreditCard;
-              return (
-                <StaggerItem y={8} key={label as string}>
-                  <span>
-                    <I size={14} /> {label as string}
-                  </span>
-                </StaggerItem>
-              );
-            })}
+      {/* ---------- Stack ---------- */}
+      <div className="stack">
+        <div className="container stack-inner">
+          <span className="stack-label">Built on a proven stack</span>
+          <div className="stack-items">
+            {['Stripe', 'React', 'TypeScript', 'Hono', 'Bun', 'SQLite', 'Cloudflare Workers', 'D1'].map((t) => (
+              <span key={t}>{t}</span>
+            ))}
           </div>
-        </Stagger>
+        </div>
       </div>
 
-      {/* ---------- Features ---------- */}
-      <section className="section" id="features">
+      {/* ---------- Product ---------- */}
+      <section className="section" id="product">
         <div className="container">
           <Reveal className="section-head">
-            <span className="eyebrow">Features</span>
-            <h2 className="h-section">The boring payment plumbing, done properly.</h2>
+            <span className="eyebrow">Product</span>
+            <h2 className="h-section">Everything between “Sign up” and “Paid”.</h2>
             <p className="lead lead-sm">
-              The parts that usually take weeks to get right, built and tested so you can focus on the product.
+              The payment plumbing that usually takes weeks, built once and done properly, so you can spend your time on
+              the product.
             </p>
           </Reveal>
 
-          <Stagger className="bento" gap={0.1}>
-            <Feature span="span-4">
-              <div className="icon-tile">
-                <Webhook size={18} />
-              </div>
-              <h3 className="h-card">Signature-verified, idempotent webhooks</h3>
-              <p className="muted" style={{ margin: 0, maxWidth: 480 }}>
-                Every event is checked against <code>stripe-signature</code>, de-duplicated, logged, and synced to
-                the user&apos;s plan, so retries never double-charge your logic.
-              </p>
-              <pre className="code">
-                <span className="c">// POST /api/webhooks/stripe</span>
-                {'\n'}
-                <span className="k">const</span> event = <span className="k">await</span> stripe.webhooks.
-                <span className="f">constructEventAsync</span>(body, sig, secret);
-                {'\n'}
-                <span className="k">if</span> (<span className="k">await</span> <span className="f">alreadyProcessed</span>(event.id)){' '}
-                <span className="k">return</span>;
-                {'\n'}
-                <span className="k">switch</span> (event.type) {'{'} <span className="k">case</span>{' '}
-                <span className="s">&apos;invoice.paid&apos;</span>: <span className="f">renewPlan</span>(); {'}'}
-              </pre>
-            </Feature>
-
-            <Feature span="span-2">
-              <div className="icon-tile">
-                <Fingerprint size={18} />
-              </div>
-              <h3 className="h-card">Auth that syncs to Stripe</h3>
-              <p className="muted" style={{ margin: 0 }}>
-                PBKDF2-hashed passwords, HttpOnly sessions, and a Stripe Customer created on every signup.
-              </p>
-              <div className="flow-list">
-                <div className="flow-item">
-                  <span>alex@acme.co</span>
-                  <span className="badge badge-success">signed up</span>
+          <div className="rows">
+            {rows.map((r, i) => {
+              const Icon = r.icon;
+              return (
+                <div className={`row-item tone-${r.tone} ${i % 2 ? 'flip' : ''}`} key={r.label}>
+                  <Reveal className="row-copy">
+                    <div className="row-head">
+                      <span className="row-tile">
+                        <Icon size={18} />
+                      </span>
+                      <span className="row-index">
+                        <b>0{i + 1} /</b> {r.label}
+                      </span>
+                    </div>
+                    <h3 className="h-sub">{r.title}</h3>
+                    <p className="muted" style={{ margin: 0 }}>
+                      {r.body}
+                    </p>
+                    <ul className="row-points">
+                      {r.points.map((p) => (
+                        <li key={p}>
+                          <Check size={15} /> {p}
+                        </li>
+                      ))}
+                    </ul>
+                  </Reveal>
+                  <Reveal delay={0.08} className="row-visual">
+                    {r.snip}
+                  </Reveal>
                 </div>
-                <div className="flow-item">
-                  <code style={{ fontSize: 12 }}>cus_Q8x2…Lm4</code>
-                  <span className="badge">linked</span>
-                </div>
-              </div>
-            </Feature>
-
-            <Feature span="span-3">
-              <div className="icon-tile">
-                <CreditCard size={18} />
-              </div>
-              <h3 className="h-card">Two checkout flows</h3>
-              <p className="muted" style={{ margin: 0 }}>
-                Keep users on your site with the embedded Payment Element, or redirect to Stripe&apos;s hosted page
-                with Apple Pay and Google Pay.
-              </p>
-            </Feature>
-
-            <Feature span="span-3">
-              <div className="icon-tile">
-                <Receipt size={18} />
-              </div>
-              <h3 className="h-card">Self-serve billing</h3>
-              <p className="muted" style={{ margin: 0 }}>
-                Customers update cards, switch plans, and download invoices in the Stripe Billing Portal. No support
-                tickets.
-              </p>
-            </Feature>
-          </Stagger>
+              );
+            })}
+          </div>
         </div>
       </section>
 
-      {/* ---------- How it works ---------- */}
-      <section className="section section-tight" id="how">
+      {/* ---------- Developers ---------- */}
+      <section className="dev" id="developers">
         <div className="container">
-          <Reveal className="section-head">
-            <span className="eyebrow">How it works</span>
-            <h2 className="h-section">From signup to paid in four steps.</h2>
-          </Reveal>
-          <Stagger className="steps" gap={0.12}>
-            <motion.div
-              className="steps-progress"
-              aria-hidden
-              variants={{
-                hidden: { scaleX: 0 },
-                show: { scaleX: 1, transition: { duration: reduce ? 0 : 1.4, ease: EASE } },
-              }}
-            />
+          <div className="dev-grid">
+            <Reveal className="dev-copy">
+              <span className="eyebrow on-dark">Developers</span>
+              <h2 className="h-section">Readable code you fully own.</h2>
+              <p className="lead lead-sm">
+                No black boxes. A small TypeScript API on Hono, a React frontend, and Stripe’s official SDK. Read it in
+                an afternoon, change it in minutes.
+              </p>
+              <ul className="dev-points">
+                <li>
+                  <span className="dev-ico">
+                    <ShieldCheck size={16} />
+                  </span>
+                  <span>
+                    <b>Verified by default</b>
+                    Webhook signatures are checked with Web Crypto before anything is written.
+                  </span>
+                </li>
+                <li>
+                  <span className="dev-ico">
+                    <Layers size={16} />
+                  </span>
+                  <span>
+                    <b>One API, two runtimes</b>
+                    Run on Bun with SQLite, or on Cloudflare Workers with D1.
+                  </span>
+                </li>
+                <li>
+                  <span className="dev-ico">
+                    <KeyRound size={16} />
+                  </span>
+                  <span>
+                    <b>Secrets stay secret</b>
+                    Keys live in environment variables and never reach the browser.
+                  </span>
+                </li>
+              </ul>
+            </Reveal>
+
+            <Reveal delay={0.08} className="code-win">
+              <div className="code-head">
+                <b>apps/api/src/app.ts</b>
+                <span>TypeScript</span>
+              </div>
+              <pre className="code">
+                <code>
+                  {[
+                    <><span className="k">app</span>.<span className="f">post</span>(<span className="s">'/api/webhooks/stripe'</span>, <span className="k">async</span> (c) =&gt; {'{'}</>,
+                    <>  <span className="k">const</span> rawBody = <span className="k">await</span> c.req.<span className="f">text</span>();</>,
+                    <>  <span className="k">const</span> signature = c.req.<span className="f">header</span>(<span className="s">'stripe-signature'</span>);</>,
+                    <> </>,
+                    <>  <span className="c">// Reject anything Stripe did not sign</span></>,
+                    <>  event = <span className="k">await</span> stripe.webhooks.<span className="f">constructEventAsync</span>(</>,
+                    <>    rawBody, signature, webhookSecret,</>,
+                    <>    <span className="k">undefined</span>, Stripe.<span className="f">createSubtleCryptoProvider</span>()</>,
+                    <>  );</>,
+                    <> </>,
+                    <>  <span className="c">// Apply each event exactly once</span></>,
+                    <>  <span className="k">if</span> (<span className="k">await</span> db.<span className="f">hasProcessedWebhook</span>(event.id)) {'{'}</>,
+                    <>    <span className="k">return</span> c.<span className="f">json</span>({'{'} received: <span className="k">true</span>, duplicate: <span className="k">true</span> {'}'});</>,
+                    <>  {'}'}</>,
+                    <>{'}'});</>,
+                  ].map((line, i) => (
+                    <React.Fragment key={i}>
+                      <span className="ln">{i + 1}</span>
+                      {line}
+                      {'\n'}
+                    </React.Fragment>
+                  ))}
+                </code>
+              </pre>
+            </Reveal>
+          </div>
+
+          <Stagger className="dev-facts" gap={0.08}>
             {[
-              ['User signs up', 'Credentials are hashed and a session cookie is issued.'],
-              ['Customer created', 'A Stripe Customer is created and linked to the account.'],
-              ['Checkout', 'The embedded Payment Element or Hosted Checkout takes the payment.'],
-              ['Webhook syncs', 'The verified event upgrades the plan and records the invoice.'],
-            ].map(([title, desc], i) => (
-              <StaggerItem className="step" key={title}>
-                <span className="step-num">0{i + 1}</span>
-                <h3 className="h-card">{title}</h3>
-                <p>{desc}</p>
+              ['2', 'runtimes from one codebase'],
+              ['6', 'Stripe webhook events handled'],
+              ['0', 'card numbers stored on your server'],
+            ].map(([n, l]) => (
+              <StaggerItem className="fact" key={l}>
+                <span className="fact-num">{n}</span>
+                <span className="fact-label">{l}</span>
               </StaggerItem>
             ))}
           </Stagger>
         </div>
       </section>
 
+      {/* ---------- How it works ---------- */}
+      <section className="section" id="how">
+        <div className="container">
+          <Reveal className="section-head">
+            <span className="eyebrow">How it works</span>
+            <h2 className="h-section">Four steps, one continuous flow.</h2>
+          </Reveal>
+          <Stagger className="steps" gap={0.1}>
+            <div className="steps-line" aria-hidden>
+              <motion.span
+                variants={{ hidden: { scaleX: 0 }, show: { scaleX: 1, transition: { duration: reduce ? 0 : 0.9, ease: EASE } } }}
+              />
+            </div>
+            {[
+              [UserPlus, 'Sign up', 'The account is created, the password hashed, and a Stripe customer linked.'],
+              [Zap, 'Choose a plan', 'Monthly, yearly or a one-time package. Prices come straight from your config.'],
+              [Lock, 'Pay securely', 'Card details go to Stripe through the embedded form or the hosted page.'],
+              [Database, 'Plan syncs', 'A verified webhook updates the plan and records the payment.'],
+            ].map(([Icon, title, desc], i) => {
+              const I = Icon as typeof UserPlus;
+              return (
+                <StaggerItem className="step" key={title as string}>
+                  <span className="step-node">
+                    <I size={18} />
+                  </span>
+                  <span className="step-num">Step 0{i + 1}</span>
+                  <h3 className="h-card">{title as string}</h3>
+                  <p>{desc as string}</p>
+                </StaggerItem>
+              );
+            })}
+          </Stagger>
+        </div>
+      </section>
+
       {/* ---------- Pricing ---------- */}
-      <section className="section section-tight" id="pricing">
+      <section className="section section-alt" id="pricing">
         <div className="container">
           <Reveal className="section-head center">
             <span className="eyebrow">Pricing</span>
-            <h2 className="h-section">Simple, predictable pricing.</h2>
-            <p className="lead lead-sm">Pick a plan to run a real test checkout. No real card is ever charged.</p>
-            <div style={{ marginTop: 10 }}>
+            <h2 className="h-section">Simple pricing that scales with you.</h2>
+            <p className="lead lead-sm">Pick a plan to run a real test checkout. No card is ever charged.</p>
+            <div style={{ marginTop: 8 }}>
               <Segmented
                 id="pricing-interval"
                 value={interval}
@@ -398,7 +574,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ plans, user }) => {
                     value: 'year',
                     label: (
                       <>
-                        Yearly <span className="badge badge-success" style={{ height: 18, fontSize: 11 }}>−20%</span>
+                        Yearly <span className="badge badge-accent" style={{ height: 20 }}>Save 20%</span>
                       </>
                     ),
                   },
@@ -407,39 +583,35 @@ export const LandingPage: React.FC<LandingPageProps> = ({ plans, user }) => {
             </div>
           </Reveal>
 
-          <Stagger className="pricing" gap={0.1}>
+          <Stagger className="pricing" gap={0.08}>
             {subscriptionPlans.map((plan) => {
               const perMonth = interval === 'year' ? plan.yearlyCents / 12 : plan.monthlyCents;
               const isCurrent = user?.planTier === plan.id;
               const featuredPlan = !!plan.popular;
+              const shown = Math.round(perMonth / 100);
 
               return (
                 <StaggerItem key={plan.id} style={{ display: 'flex' }}>
-                  <div
-                    className={`card card-hover spot plan ${featuredPlan ? 'featured' : ''}`}
-                    onMouseMove={spotlight}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div className={`plan ${featuredPlan ? 'featured' : ''}`}>
+                    <div className="plan-top">
                       <h3 className="h-card">{plan.name}</h3>
-                      {featuredPlan && <span className="badge badge-popular">Most popular</span>}
+                      {featuredPlan && <span className="badge badge-accent">Most popular</span>}
                     </div>
-                    <p className="muted" style={{ margin: '-8px 0 0', fontSize: 14, minHeight: 44 }}>
-                      {plan.description}
-                    </p>
+                    <p className="plan-desc">{plan.description}</p>
                     <div>
                       <div className="price">
                         <span className="price-num">
                           $
                           <AnimatePresence mode="popLayout" initial={false}>
                             <motion.span
-                              key={Math.round(perMonth / 100)}
+                              key={shown}
                               style={{ display: 'inline-block' }}
-                              initial={{ opacity: 0, y: reduce ? 0 : -14, filter: reduce ? 'none' : 'blur(4px)' }}
-                              animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-                              exit={{ opacity: 0, y: reduce ? 0 : 14, filter: reduce ? 'none' : 'blur(4px)' }}
-                              transition={{ duration: 0.35, ease: EASE }}
+                              initial={{ opacity: 0, y: reduce ? 0 : -10 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              exit={{ opacity: 0, y: reduce ? 0 : 10 }}
+                              transition={{ duration: 0.25, ease: EASE }}
                             >
-                              {Math.round(perMonth / 100)}
+                              {shown}
                             </motion.span>
                           </AnimatePresence>
                         </span>
@@ -447,19 +619,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({ plans, user }) => {
                           / month
                         </span>
                       </div>
-                      <div className="muted" style={{ fontSize: 13, marginTop: 8, minHeight: 20 }}>
-                        {interval === 'year' ? `$${Math.round(plan.yearlyCents / 100)} billed yearly` : 'Billed monthly'}
+                      <div className="price-note">
+                        {interval === 'year' ? `${money(plan.yearlyCents, 0)} billed yearly` : 'Billed monthly'}
                       </div>
                     </div>
                     <Btn
                       block
                       size="lg"
-                      variant={featuredPlan ? 'on-dark' : 'secondary'}
+                      variant={featuredPlan ? 'primary' : 'secondary'}
                       disabled={isCurrent}
                       onClick={() => handleSelectPlan(plan)}
                     >
-                      {isCurrent ? 'Current plan' : `Get ${plan.name}`}
-                      {!isCurrent && <ArrowRight size={15} className="arrow-nudge" />}
+                      {isCurrent ? 'Current plan' : `Choose ${plan.name}`}
+                      {!isCurrent && <ArrowRight size={15} className="arrow" />}
                     </Btn>
                     <hr />
                     <ul className="feats">
@@ -478,18 +650,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({ plans, user }) => {
 
           {oneTimePlan && (
             <Reveal>
-              <div className="setup card-hover">
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12, position: 'relative', zIndex: 1 }}>
-                  <span className="badge badge-warn" style={{ alignSelf: 'flex-start' }}>
-                    <Zap size={12} /> One-time payment
+              <div className="setup">
+                <div className="setup-copy">
+                  <span className="badge" style={{ alignSelf: 'flex-start' }}>
+                    One-time payment
                   </span>
                   <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
-                    <h3 className="h-section" style={{ fontSize: 26 }}>
-                      {oneTimePlan.name}
-                    </h3>
-                    <span style={{ fontSize: 26, fontWeight: 600, letterSpacing: '-0.03em', color: 'var(--muted)' }}>
-                      ${(oneTimePlan.monthlyCents / 100).toFixed(0)}
-                    </span>
+                    <h3 className="h-sub">{oneTimePlan.name}</h3>
+                    <span className="h-sub muted">{money(oneTimePlan.monthlyCents, 0)}</span>
                   </div>
                   <p className="muted" style={{ margin: 0 }}>
                     {oneTimePlan.description}
@@ -497,20 +665,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({ plans, user }) => {
                   <div className="setup-feats">
                     {oneTimePlan.features.map((f) => (
                       <span key={f}>
-                        <Check size={14} color="var(--accent)" />
+                        <Check size={14} />
                         {f}
                       </span>
                     ))}
                   </div>
                 </div>
-                <Btn
-                  size="lg"
-                  variant="primary"
-                  onClick={() => handleSelectPlan(oneTimePlan)}
-                  style={{ position: 'relative', zIndex: 1 }}
-                >
-                  Book setup · ${(oneTimePlan.monthlyCents / 100).toFixed(0)}
-                  <ArrowRight size={15} className="arrow-nudge" />
+                <Btn size="lg" variant="dark" onClick={() => handleSelectPlan(oneTimePlan)}>
+                  Book setup <ArrowRight size={15} className="arrow" />
                 </Btn>
               </div>
             </Reveal>
@@ -518,34 +680,44 @@ export const LandingPage: React.FC<LandingPageProps> = ({ plans, user }) => {
         </div>
       </section>
 
+      {/* ---------- FAQ ---------- */}
+      <section className="section" id="faq">
+        <div className="container faq-grid">
+          <Reveal className="section-head">
+            <span className="eyebrow">FAQ</span>
+            <h2 className="h-section">Questions, answered.</h2>
+            <p className="lead lead-sm">
+              Anything else? The code is small enough to read, and every flow can be tried with a test card.
+            </p>
+          </Reveal>
+          <Reveal className="faq" delay={0.05}>
+            {FAQS.map(([q, a], i) => (
+              <FaqItem
+                key={q}
+                id={`faq-${i}`}
+                q={q}
+                a={a}
+                open={openFaq === i}
+                onToggle={() => setOpenFaq(openFaq === i ? null : i)}
+              />
+            ))}
+          </Reveal>
+        </div>
+      </section>
+
       {/* ---------- CTA ---------- */}
       <section className="container">
-        <Reveal y={28}>
-          <div className="cta-band">
-            <motion.div
-              initial={{ scale: reduce ? 1 : 0.6, opacity: 0 }}
-              whileInView={{ scale: 1, opacity: 1 }}
-              viewport={{ once: true }}
-              transition={{ type: 'spring', stiffness: 260, damping: 18, delay: 0.25 }}
-              className="cta-icon"
-            >
-              <ShieldCheck size={26} color="#34d399" />
-            </motion.div>
-            <h2 className="h-section" style={{ maxWidth: 640 }}>
-              See the whole flow in under a minute.
-            </h2>
-            <p style={{ color: '#a3a6ae', margin: 0, maxWidth: 480, fontSize: 16 }}>
-              Create an account, pay with a test card, and watch the webhook upgrade your plan in real time.
-            </p>
-            <div style={{ display: 'flex', gap: 10, marginTop: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
-              <Btn
-                size="lg"
-                variant="on-dark"
-                className="btn-shine"
-                onClick={() => navigate(user ? '/dashboard' : '/auth?tab=signup')}
-              >
-                {user ? 'Open dashboard' : 'Start the demo'}
-                <ArrowRight size={16} className="arrow-nudge" />
+        <Reveal>
+          <div className="cta">
+            <FlowLine className="cta-line" />
+            <div style={{ position: 'relative' }}>
+              <h2 className="h-section">See the whole flow in under a minute.</h2>
+              <p>Create an account, pay with a test card, and watch the webhook upgrade your plan in real time.</p>
+            </div>
+            <div className="cta-actions">
+              <Btn size="lg" variant="on-dark" onClick={() => navigate(startPath)}>
+                {user ? 'Open dashboard' : 'Create free account'}
+                <ArrowRight size={16} className="arrow" />
               </Btn>
             </div>
           </div>
@@ -557,19 +729,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({ plans, user }) => {
         <div className="container">
           <div className="footer-top">
             <div className="footer-brand">
-              <span className="brand" style={{ fontSize: 15 }}>
-                <Logo size={22} /> PayFlow
+              <span className="brand" style={{ fontSize: 16 }}>
+                <Logo size={24} /> PayFlow
               </span>
-              <p className="muted" style={{ margin: 0, fontSize: 13.5, maxWidth: 280 }}>
-                Signup, subscriptions and webhooks on Stripe, ready to ship.
-              </p>
+              <p>Signups, Stripe checkout, subscriptions and webhooks, connected in one flow.</p>
             </div>
             <div className="footer-cols">
               <div className="footer-col">
                 <span className="footer-head">Product</span>
-                <button onClick={() => scrollToId('features')}>Features</button>
-                <button onClick={() => scrollToId('how')}>How it works</button>
+                <button onClick={() => scrollToId('product')}>Features</button>
+                <button onClick={() => scrollToId('developers')}>Developers</button>
                 <button onClick={() => scrollToId('pricing')}>Pricing</button>
+                <button onClick={() => scrollToId('faq')}>FAQ</button>
               </div>
               <div className="footer-col">
                 <span className="footer-head">Account</span>
@@ -577,19 +748,30 @@ export const LandingPage: React.FC<LandingPageProps> = ({ plans, user }) => {
                   <button onClick={() => navigate('/dashboard')}>Dashboard</button>
                 ) : (
                   <>
-                    <button onClick={() => navigate('/auth?tab=signup')}>Sign up</button>
+                    <button onClick={() => navigate('/auth?tab=signup')}>Create account</button>
                     <button onClick={() => navigate('/auth?tab=login')}>Log in</button>
                   </>
                 )}
+              </div>
+              <div className="footer-col">
+                <span className="footer-head">Resources</span>
+                <a href="https://docs.stripe.com/testing" target="_blank" rel="noreferrer">
+                  Stripe test cards
+                </a>
+                <a href="https://docs.stripe.com/webhooks" target="_blank" rel="noreferrer">
+                  Stripe webhooks
+                </a>
               </div>
             </div>
           </div>
           <div className="footer-bottom">
             <span>© {new Date().getFullYear()} PayFlow</span>
-            <span>Stripe test mode · No real charges are made</span>
+            <span>
+              <span className="dot dot-ok" /> Stripe test mode · no real charges
+            </span>
           </div>
         </div>
       </footer>
-    </>
+    </main>
   );
 };

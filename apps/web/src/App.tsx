@@ -11,6 +11,7 @@ import { AuthPage } from './pages/AuthPage';
 import { CheckoutPage } from './pages/CheckoutPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { PaymentResultPage } from './pages/PaymentResultPage';
+import { NotFoundPage } from './pages/NotFoundPage';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -76,6 +77,7 @@ export default function App() {
         />
         <Route path="/payment/success" element={<PaymentResultPage status="success" plans={stripeConfig?.plans || []} />} />
         <Route path="/payment/cancel" element={<PaymentResultPage status="cancel" plans={stripeConfig?.plans || []} />} />
+        <Route path="*" element={<NotFoundPage user={user} />} />
       </Routes>
       </PageFade>
     </div>
