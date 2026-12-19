@@ -1,12 +1,52 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { message } from 'antd';
-import { ArrowLeft, Copy, ExternalLink, Lock } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { ArrowLeft, Copy, ExternalLink, Lock, ShieldCheck } from 'lucide-react';
+import type { Appearance } from '@stripe/stripe-js';
 import { loadStripe } from '@stripe/stripe-js';
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js';
 import { api } from '../api';
 import type { PlanDefinition, StripeConfig, User } from '../types';
 import { Btn, FeatCheck, Logo, money } from '../components/ui';
+import { EASE, Segmented, Stagger, StaggerItem } from '../components/motion';
+
+/* Make Stripe's Payment Element look like the rest of PayFlow. */
+const STRIPE_APPEARANCE: Appearance = {
+  theme: 'stripe',
+  variables: {
+    colorPrimary: '#0c0d10',
+    colorText: '#0c0d10',
+    colorTextSecondary: '#6b6f7a',
+    colorDanger: '#d92d20',
+    colorBackground: '#ffffff',
+    fontFamily: "'Geist', -apple-system, BlinkMacSystemFont, sans-serif",
+    borderRadius: '10px',
+    spacingUnit: '4px',
+  },
+  rules: {
+    '.Input': { border: '1px solid #e7e7e4', boxShadow: '0 1px 2px rgba(12,13,16,0.04)' },
+    '.Input:focus': { border: '1px solid #0c0d10', boxShadow: '0 0 0 3px rgba(12,13,16,0.06)' },
+    '.Label': { fontWeight: '500', fontSize: '13px', color: '#2a2c33' },
+    '.Tab': { border: '1px solid #e7e7e4' },
+    '.Tab--selected': { border: '1px solid #0c0d10' },
+  },
+};
+const STRIPE_FONTS = [{ cssSrc: 'https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap' }];
+
+const FormSkeleton: React.FC = () => (
+  <div className="skeleton-form" aria-label="Preparing secure Stripe payment form">
+    <div className="sk sk-label" />
+    <div className="sk sk-input" />
+    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+      <div className="sk sk-input" />
+      <div className="sk sk-input" />
+    </div>
+    <div className="sk sk-label" style={{ width: '30%' }} />
+    <div className="sk sk-input" />
+    <div className="sk sk-btn" />
+  </div>
+);
 
 interface CheckoutPageProps {
   plans: PlanDefinition[];
@@ -63,6 +103,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ plans, stripeConfig,
   const interval = searchParams.get('interval') === 'year' ? 'year' : 'month';
   const plan = plans.find((p) => p.id === planId) || plans[0];
 
+  const reduce = !!useReducedMotion();
   const [checkoutMode, setCheckoutMode] = useState<'hosted' | 'embedded'>('embedded');
   const [loading, setLoading] = useState(false);
   const [clientSecret, setClientSecret] = useState<string | null>(null);
@@ -163,16 +204,18 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ plans, stripeConfig,
     <div className="checkout">
       {/* ---------- Summary ---------- */}
       <div className="checkout-summary">
-        <div className="checkout-col">
-          <button
-            className="nav-link"
-            style={{ alignSelf: 'flex-start', marginLeft: -12, gap: 6 }}
-            onClick={() => navigate('/#pricing')}
-          >
-            <ArrowLeft size={15} /> Back to plans
-          </button>
+        <Stagger onMount gap={0.07} className="checkout-col">
+          <StaggerItem y={8}>
+            <button
+              className="nav-link back-link"
+              style={{ marginLeft: -12, gap: 6 }}
+              onClick={() => navigate('/#pricing')}
+            >
+              <ArrowLeft size={15} className="back-arrow" /> Back to plans
+            </button>
+          </StaggerItem>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <StaggerItem style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span className="muted" style={{ fontSize: 14 }}>
               {isSub ? `Subscribe to ${plan.name}` : plan.name}
             </span>
@@ -184,9 +227,9 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ plans, stripeConfig,
                 {isSub ? `per ${interval}` : 'one time'}
               </span>
             </div>
-          </div>
+          </StaggerItem>
 
-          <div className="card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <StaggerItem className="card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div className="line-item">
               <div>
                 <div style={{ fontWeight: 500 }}>{plan.name}</div>
@@ -207,8 +250,9 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ plans, stripeConfig,
               <span>Total due today</span>
               <span>{money(amountCents)}</span>
             </div>
-          </div>
+          </StaggerItem>
 
+          <StaggerItem>
           <ul className="feats" style={{ fontSize: 13.5, flex: 'none' }}>
             {plan.features.map((f) => (
               <li key={f}>
@@ -217,8 +261,9 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ plans, stripeConfig,
               </li>
             ))}
           </ul>
+          </StaggerItem>
 
-          <div
+          <StaggerItem
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -226,16 +271,25 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ plans, stripeConfig,
               fontSize: 12.5,
               color: 'var(--subtle)',
               marginTop: 'auto',
+              minWidth: 0,
             }}
           >
-            <Logo size={16} /> Customer <code style={{ color: 'var(--muted)' }}>{user.stripeCustomerId || 'pending'}</code>
-          </div>
-        </div>
+            <Logo size={16} /> Customer{' '}
+            <code style={{ color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {user.stripeCustomerId || 'pending'}
+            </code>
+          </StaggerItem>
+        </Stagger>
       </div>
 
       {/* ---------- Payment ---------- */}
       <div className="checkout-pay">
-        <div className="checkout-col">
+        <motion.div
+          className="checkout-col"
+          initial={{ opacity: 0, y: reduce ? 0 : 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, ease: EASE, delay: 0.15 }}
+        >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
             <h2 className="h-card" style={{ fontSize: 20 }}>
               Payment
@@ -264,14 +318,16 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ plans, stripeConfig,
 
           <div>
             <span className="field-label">Checkout flow</span>
-            <div className="toggle block">
-              <button className={checkoutMode === 'embedded' ? 'on' : ''} onClick={() => setCheckoutMode('embedded')}>
-                <Lock size={14} /> Embedded form
-              </button>
-              <button className={checkoutMode === 'hosted' ? 'on' : ''} onClick={() => setCheckoutMode('hosted')}>
-                <ExternalLink size={14} /> Hosted page
-              </button>
-            </div>
+            <Segmented
+              id="checkout-flow"
+              block
+              value={checkoutMode}
+              onChange={setCheckoutMode}
+              options={[
+                { value: 'embedded', label: (<><Lock size={14} /> Embedded form</>) },
+                { value: 'hosted', label: (<><ExternalLink size={14} /> Hosted page</>) },
+              ]}
+            />
           </div>
 
           <div className="test-card">
@@ -288,6 +344,14 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ plans, stripeConfig,
             </Btn>
           </div>
 
+          <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={checkoutMode}
+            initial={{ opacity: 0, y: reduce ? 0 : 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: reduce ? 0 : -6 }}
+            transition={{ duration: 0.25, ease: EASE }}
+          >
           {checkoutMode === 'hosted' ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <p className="muted" style={{ margin: 0, fontSize: 14 }}>
@@ -301,7 +365,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ plans, stripeConfig,
             </div>
           ) : live ? (
             stripePromise && clientSecret ? (
-              <Elements stripe={stripePromise} options={{ clientSecret }}>
+              <Elements stripe={stripePromise} options={{ clientSecret, appearance: STRIPE_APPEARANCE, fonts: STRIPE_FONTS }}>
                 <LiveStripeElementForm
                   plan={plan}
                   amountCents={amountCents}
@@ -309,11 +373,16 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ plans, stripeConfig,
                 />
               </Elements>
             ) : (
-              <div style={{ padding: '24px 0', textAlign: 'center' }}>
-                <span className="muted" style={{ fontSize: 14 }}>
-                  {initializingEmbedded ? 'Preparing secure Stripe payment form…' : 'Unable to load payment form.'}
-                </span>
-              </div>
+              initializingEmbedded ? (
+                <FormSkeleton />
+              ) : (
+                <div className="form-error">
+                  <span>Unable to load the payment form.</span>
+                  <Btn variant="secondary" size="sm" onClick={() => setCheckoutMode('hosted')}>
+                    Use hosted page instead
+                  </Btn>
+                </div>
+              )
             )
           ) : (
             <form onSubmit={handleSandboxCardPay} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -338,11 +407,18 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ plans, stripeConfig,
               </Btn>
             </form>
           )}
+          </motion.div>
+          </AnimatePresence>
 
-          <p className="subtle" style={{ fontSize: 12, margin: 0, textAlign: 'center' }}>
-            {live ? 'Payments are processed by Stripe in test mode.' : 'Sandbox mode — no real card is charged.'}
-          </p>
-        </div>
+          <div className="trust-row">
+            <span>
+              <ShieldCheck size={14} /> {live ? 'Secured by Stripe · test mode' : 'Sandbox mode · no real card is charged'}
+            </span>
+            <span>
+              <Lock size={13} /> Card details never touch our servers
+            </span>
+          </div>
+        </motion.div>
       </div>
     </div>
   );

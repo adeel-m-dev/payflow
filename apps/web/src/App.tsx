@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
-import { Spin } from 'antd';
+import { MotionConfig } from 'framer-motion';
 import { api } from './api';
 import type { StripeConfig, User } from './types';
 import { Navbar } from './components/Navbar';
+import { PageFade } from './components/motion';
+import { Logo } from './components/ui';
 import { LandingPage } from './pages/LandingPage';
 import { AuthPage } from './pages/AuthPage';
 import { CheckoutPage } from './pages/CheckoutPage';
@@ -19,6 +21,7 @@ function ScrollToTop() {
 }
 
 export default function App() {
+  const location = useLocation();
   const [user, setUser] = useState<User | null>(null);
   const [stripeConfig, setStripeConfig] = useState<StripeConfig | null>(null);
   const [initializing, setInitializing] = useState(true);
@@ -41,17 +44,19 @@ export default function App() {
 
   if (initializing) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <Spin />
+      <div className="boot" aria-label="Loading">
+        <Logo size={36} />
       </div>
     );
   }
 
   return (
+    <MotionConfig reducedMotion="user">
     <div style={{ minHeight: '100vh' }}>
       <Navbar user={user} stripeConfig={stripeConfig} onLogout={handleLogout} />
       <ScrollToTop />
-      <Routes>
+      <PageFade key={location.pathname}>
+      <Routes location={location}>
         <Route path="/" element={<LandingPage plans={stripeConfig?.plans || []} user={user} />} />
         <Route path="/auth" element={<AuthPage onAuthSuccess={setUser} />} />
         <Route
@@ -72,6 +77,8 @@ export default function App() {
         <Route path="/payment/success" element={<PaymentResultPage status="success" plans={stripeConfig?.plans || []} />} />
         <Route path="/payment/cancel" element={<PaymentResultPage status="cancel" plans={stripeConfig?.plans || []} />} />
       </Routes>
+      </PageFade>
     </div>
+    </MotionConfig>
   );
 }

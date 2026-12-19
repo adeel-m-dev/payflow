@@ -2,10 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Table, message } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowUpRight, CreditCard, Fingerprint, Layers, RefreshCw, Settings, Webhook, Zap } from 'lucide-react';
 import { api } from '../api';
 import type { StripeConfig, Transaction, User, WebhookEvent } from '../types';
 import { Btn, money } from '../components/ui';
+import { CountUp, EASE, Stagger, StaggerItem } from '../components/motion';
 
 interface DashboardPageProps {
   user: User | null;
@@ -37,6 +39,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ user, onUserUpdate
   const [webhookEvents, setWebhookEvents] = useState<WebhookEvent[]>([]);
   const [stripeConfig, setStripeConfig] = useState<StripeConfig | null>(null);
   const [tab, setTab] = useState<'payments' | 'webhooks'>('payments');
+  const reduce = !!useReducedMotion();
 
   const loadOverview = async () => {
     setLoading(true);
@@ -156,16 +159,16 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ user, onUserUpdate
 
   return (
     <div className="container dash">
-      <div className="dash-head">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <Stagger onMount gap={0.08} className="dash-head">
+        <StaggerItem style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <span className="muted" style={{ fontSize: 14 }}>
             Welcome back, {firstName}
           </span>
           <h1 className="h-section" style={{ fontSize: 32 }}>
             Billing
           </h1>
-        </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        </StaggerItem>
+        <StaggerItem className="dash-actions">
           <Btn variant="secondary" onClick={loadOverview} aria-label="Refresh" title="Refresh">
             <RefreshCw size={15} className={loading ? 'spin' : ''} style={loading ? { animation: 'spin 0.8s linear infinite' } : undefined} />
           </Btn>
@@ -175,11 +178,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ user, onUserUpdate
           <Btn variant="primary" onClick={() => navigate('/#pricing')}>
             <Zap size={15} /> Change plan
           </Btn>
-        </div>
-      </div>
+        </StaggerItem>
+      </Stagger>
 
-      <div className="stats">
-        <div className="stat">
+      <Stagger onMount gap={0.07} delay={0.15} className="stats">
+        <StaggerItem y={10} className="stat">
           <span className="stat-label">
             <Layers size={14} /> Current plan
           </span>
@@ -187,22 +190,24 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ user, onUserUpdate
             {user.planTier.replace('_', ' ')}
             {statusBadge(user.subscriptionStatus)}
           </span>
-        </div>
-        <div className="stat">
+        </StaggerItem>
+        <StaggerItem y={10} className="stat">
           <span className="stat-label">
             <CreditCard size={14} /> Total paid
           </span>
-          <span className="stat-value">{money(totalPaid)}</span>
-        </div>
-        <div className="stat">
+          <span className="stat-value">
+            <CountUp value={totalPaid} format={(n) => money(n)} />
+          </span>
+        </StaggerItem>
+        <StaggerItem y={10} className="stat">
           <span className="stat-label">
             <Fingerprint size={14} /> Stripe customer
           </span>
           <span className="stat-value">
             <code title={user.stripeCustomerId || ''}>{user.stripeCustomerId || 'Not linked'}</code>
           </span>
-        </div>
-        <div className="stat">
+        </StaggerItem>
+        <StaggerItem y={10} className="stat">
           <span className="stat-label">
             <Webhook size={14} /> Gateway
           </span>
@@ -210,19 +215,52 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ user, onUserUpdate
             <span className={`dot ${live ? 'dot-pulse' : ''}`} style={live ? undefined : { background: '#f59e0b' }} />
             {live ? 'Stripe test keys' : 'Sandbox demo'}
           </span>
-        </div>
-      </div>
+        </StaggerItem>
+      </Stagger>
 
-      <div className="card" style={{ overflow: 'hidden' }}>
-        <div className="tabs">
-          <button className={tab === 'payments' ? 'on' : ''} onClick={() => setTab('payments')}>
-            <CreditCard size={14} /> Payments <span className="count">{transactions.length}</span>
-          </button>
-          <button className={tab === 'webhooks' ? 'on' : ''} onClick={() => setTab('webhooks')}>
-            <Webhook size={14} /> Webhook events <span className="count">{webhookEvents.length}</span>
-          </button>
+      <motion.div
+        className="card"
+        style={{ overflow: 'hidden' }}
+        initial={{ opacity: 0, y: reduce ? 0 : 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.6, ease: EASE, delay: 0.35 }}
+      >
+        <div className="tabs" role="tablist">
+          {(
+            [
+              ['payments', CreditCard, 'Payments', transactions.length],
+              ['webhooks', Webhook, 'Webhook events', webhookEvents.length],
+            ] as const
+          ).map(([key, Icon, label, count]) => (
+            <button
+              key={key}
+              role="tab"
+              aria-selected={tab === key}
+              className={tab === key ? 'on' : ''}
+              onClick={() => setTab(key)}
+            >
+              {tab === key && (
+                <motion.span
+                  layoutId="dash-tab"
+                  className="tab-pill"
+                  transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 500, damping: 38 }}
+                />
+              )}
+              <span className="toggle-label">
+                <Icon size={14} /> {label} <span className="count">{count}</span>
+              </span>
+            </button>
+          ))}
         </div>
 
+        <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={tab}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2 }}
+        >
         {tab === 'payments' ? (
           <Table<Transaction>
             rowKey="id"
@@ -263,7 +301,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ user, onUserUpdate
             }}
           />
         )}
-      </div>
+        </motion.div>
+        </AnimatePresence>
+      </motion.div>
     </div>
   );
 };

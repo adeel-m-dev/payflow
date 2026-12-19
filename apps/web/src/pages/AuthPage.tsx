@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Form, Input, message } from 'antd';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { CircleCheck } from 'lucide-react';
 import { api } from '../api';
 import type { User } from '../types';
 import { Btn } from '../components/ui';
+import { EASE, Stagger, StaggerItem } from '../components/motion';
 
 interface AuthPageProps {
   onAuthSuccess: (user: User) => void;
@@ -48,27 +50,34 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onAuthSuccess }) => {
     );
 
   const isSignup = activeTab === 'signup';
+  const reduce = !!useReducedMotion();
+  const swap = {
+    initial: { opacity: 0, y: reduce ? 0 : 10 },
+    animate: { opacity: 1, y: 0 },
+    exit: { opacity: 0, y: reduce ? 0 : -6 },
+    transition: { duration: 0.28, ease: EASE },
+  };
 
   return (
     <div className="auth">
       <div className="auth-form-wrap">
-        <div className="auth-form">
+        <motion.div
+          className="auth-form"
+          initial={{ opacity: 0, y: reduce ? 0 : 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, ease: EASE, delay: 0.05 }}
+        >
+          <AnimatePresence mode="wait" initial={false}>
+          <motion.div key={activeTab} {...swap} style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <h1 className="h-section" style={{ fontSize: 30 }}>
               {isSignup ? 'Create your account' : 'Welcome back'}
             </h1>
             <p className="muted" style={{ margin: 0 }}>
               {isSignup ? 'Already have an account? ' : "Don't have an account? "}
-              <a
-                href="#"
-                onClick={(e) => {
-                  e.preventDefault();
-                  setActiveTab(isSignup ? 'login' : 'signup');
-                }}
-                style={{ color: 'var(--ink)', fontWeight: 500, textDecoration: 'underline', textUnderlineOffset: 3 }}
-              >
+              <button type="button" className="link-btn" onClick={() => setActiveTab(isSignup ? 'login' : 'signup')}>
                 {isSignup ? 'Log in' : 'Sign up'}
-              </a>
+              </button>
             </p>
           </div>
 
@@ -115,34 +124,45 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onAuthSuccess }) => {
               </Btn>
             </Form>
           )}
+          </motion.div>
+          </AnimatePresence>
 
           <p className="subtle" style={{ fontSize: 12.5, margin: 0, textAlign: 'center' }}>
             A Stripe customer is created for every new account.
           </p>
-        </div>
+          <div className="auth-mobile-hint">
+            <span style={{ color: 'var(--accent)' }}>→</span> test card <b>4242 4242 4242 4242</b> · 12/28 · 424
+          </div>
+        </motion.div>
       </div>
 
       <aside className="auth-side">
+        <div className="auth-glow" aria-hidden />
         <span className="eyebrow" style={{ color: '#34d399' }}>
           PayFlow
         </span>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
-          <h2 className="h-section" style={{ fontSize: 34, maxWidth: 420 }}>
-            Sign up, pay with a test card, and watch your plan upgrade live.
-          </h2>
+        <Stagger onMount gap={0.12} delay={0.2} style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
+          <StaggerItem>
+            <h2 className="h-section" style={{ fontSize: 34, maxWidth: 420 }}>
+              Sign up, pay with a test card, and watch your plan upgrade live.
+            </h2>
+          </StaggerItem>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {[
               'Stripe customer created on signup',
-              'Hosted Checkout or embedded card form',
+              'Embedded card form or Hosted Checkout',
               'Webhook updates your plan in real time',
             ].map((t) => (
-              <div key={t} style={{ display: 'flex', gap: 10, alignItems: 'center', color: '#d7d9de' }}>
+              <StaggerItem key={t} y={10} style={{ display: 'flex', gap: 10, alignItems: 'center', color: '#d7d9de' }}>
                 <CircleCheck size={16} color="#34d399" /> {t}
-              </div>
+              </StaggerItem>
             ))}
           </div>
-        </div>
-        <div
+        </Stagger>
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.9, duration: 0.5 }}
           style={{
             fontFamily: 'var(--mono)',
             fontSize: 12,
@@ -155,7 +175,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onAuthSuccess }) => {
         >
           <span style={{ color: '#34d399' }}>→</span> test card <span style={{ color: '#e7e9ee' }}>4242 4242 4242 4242</span> ·
           12/28 · 424
-        </div>
+        </motion.div>
       </aside>
     </div>
   );
